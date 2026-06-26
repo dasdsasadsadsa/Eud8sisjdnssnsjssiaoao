@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>실패해도 인생 안망함</title>
+  <style>
+    :root {
+      --chalk: rgba(248, 248, 232, 0.96);
+      --chalk-dim: rgba(248, 248, 232, 0.68);
+      --chalk-faint: rgba(248, 248, 232, 0.38);
+      --green: #83ff9f;
+      --green-dim: rgba(131, 255, 159, 0.76);
+      --board: #14372f;
+      --board-deep: #0b211d;
+      --wood: #68472f;
+      --danger: #ffbeb8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #07110f;
+      color: var(--chalk);
+      font-family:
+        "Nanum Gothic",
+        "Apple SD Gothic Neo",
+        "Malgun Gothic",
+        "Comic Sans MS",
+        system-ui,
+        sans-serif;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      touch-action: manipulation;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255,255,255,0.055), transparent 24%),
+        radial-gradient(circle at 92% 82%, rgba(255,255,255,0.04), transparent 32%),
+        linear-gradient(135deg, #0b211d, #14372f 48%, #0a1d19);
+    }
+
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.17;
+      background-image:
+        repeating-radial-gradient(circle at 20% 40%, rgba(255,255,255,0.08) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(4deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 6px);
+      mix-blend-mode: screen;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      padding:
+        max(7px, env(safe-area-inset-top))
+        max(9px, env(safe-area-inset-right))
+        max(7px, env(safe-area-inset-bottom))
+        max(9px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board {
+      width: min(1180px, 99vw);
+      height: min(650px, 98dvh);
+      min-height: 292px;
+      border: clamp(4px, 1vw, 11px) solid var(--wood);
+      border-radius: 17px;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255,255,255,0.022) 1px, transparent 1px),
+        radial-gradient(circle at 50% 35%, rgba(255,255,255,0.045), transparent 62%),
+        var(--board);
+      background-size: 40px 40px, 40px 40px, auto, auto;
+      box-shadow:
+        inset 0 0 45px rgba(0,0,0,0.48),
+        0 20px 60px rgba(0,0,0,0.55);
+      padding: clamp(8px, 1.7vw, 20px);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: clamp(6px, 1.2vw, 13px);
+      overflow: hidden;
+    }
+
+    .top {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding-bottom: clamp(4px, 0.9vw, 9px);
+      border-bottom: 2px dashed rgba(255,255,255,0.2);
+      min-height: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(18px, 3vw, 39px);
+      line-height: 1;
+      letter-spacing: -0.055em;
+      white-space: nowrap;
+      text-shadow:
+        0 0 1px rgba(255,255,255,0.9),
+        1px 1px 0 rgba(255,255,255,0.15);
+      transform: rotate(-0.25deg);
+    }
+
+    .sub {
+      margin-top: 5px;
+      color: var(--chalk-dim);
+      font-size: clamp(9px, 1.25vw, 15px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill {
+      border: 2px solid rgba(255,255,255,0.34);
+      border-radius: 999px;
+      padding: 7px 11px;
+      color: var(--green);
+      font-weight: 900;
+      font-size: clamp(10px, 1.25vw, 15px);
+      white-space: nowrap;
+      box-shadow: inset 0 0 12px rgba(255,255,255,0.035);
+    }
+
+    .main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: clamp(8px, 1.7vw, 20px);
+    }
+
+    .left,
+    .right {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(7px, 1.2vw, 13px);
+    }
+
+    .timer-card {
+      flex: 1 1 auto;
+      min-height: 0;
+      border: 2px solid rgba(255,255,255,0.27);
+      border-radius: 18px;
+      padding: clamp(8px, 1.8vw, 20px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .timer-card::before {
+      content: "";
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.06), transparent 66%);
+      filter: blur(11px);
+      animation: dust 4.5s ease-in-out infinite;
+    }
+
+    @keyframes dust {
+      0%, 100% { opacity: 0.2; transform: translateX(-3px); }
+      50% { opacity: 0.38; transform: translateX(5px); }
+    }
+
+    .timer-label {
+      position: relative;
+      color: var(--chalk-dim);
+      font-size: clamp(11px, 1.45vw, 17px);
+      margin-bottom: 2px;
+    }
+
+    .timer {
+      position: relative;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(46px, 10.2vw, 126px);
+      line-height: 0.93;
+      letter-spacing: -0.085em;
+      user-select: none;
+      text-shadow:
+        0 0 2px rgba(255,255,255,0.9),
+        2px 1px 0 rgba(255,255,255,0.13),
+        -1px -1px 0 rgba(255,255,255,0.08);
+      animation: chalkWobble 1.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes chalkWobble {
+      from { transform: rotate(-0.13deg); filter: blur(0.12px); }
+      to { transform: rotate(0.11deg); filter: blur(0.34px); }
+    }
+
+    .progress-wrap {
+      position: relative;
+      width: min(520px, 94%);
+      height: 12px;
+      margin-top: clamp(9px, 1.4vw, 16px);
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 999px;
+      background: rgba(0,0,0,0.18);
+      overflow: hidden;
+    }
+
+    .progress {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        110deg,
+        rgba(255,255,255,0.9) 0 7px,
+        rgba(255,255,255,0.48) 7px 14px
+      );
+      transition: width 0.45s linear;
+    }
+
+    .under-timer {
+      position: relative;
+      margin-top: clamp(7px, 1.2vw, 12px);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      color: var(--chalk-dim);
+      font-size: clamp(10px, 1.25vw, 15px);
+      text-align: center;
+    }
+
+    .never-stop {
+      color: var(--green);
+      font-weight: 900;
+    }
+
+    .panel {
+      border: 2px dashed rgba(255,255,255,0.24);
+      border-radius: 16px;
+      padding: clamp(8px, 1.35vw, 15px);
+      min-height: 0;
+      box-shadow: inset 0 0 18px rgba(0,0,0,0.13);
+    }
+
+    .panel-title {
+      color: var(--chalk-dim);
+      font-size: clamp(10px, 1.25vw, 15px);
+      margin-bottom: 7px;
+      font-weight: 800;
+    }
+
+    .quest {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 10px;
+      align-items: center;
+      font-size: clamp(15px, 2vw, 25px);
+      line-height: 1.25;
+      font-weight: 950;
+    }
+
+    .box {
+      width: clamp(22px, 2.75vw, 33px);
+      height: clamp(22px, 2.75vw, 33px);
+      border: 3px solid rgba(255,255,255,0.72);
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .box.done::after {
+      content: "✓";
+      color: var(--green);
+      font-size: clamp(22px, 3vw, 36px);
+      line-height: 1;
+      transform: rotate(-8deg);
+    }
+
+    .main-message {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      white-space: pre-line;
+      font-size: clamp(17px, 2.75vw, 36px);
+      font-weight: 950;
+      line-height: 1.34;
+      padding: clamp(8px, 1.35vw, 15px);
+      border: 2px solid rgba(255,255,255,0.22);
+      border-radius: 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .main-message.bump {
+      animation: bump 0.24s ease-out;
+    }
+
+    @keyframes bump {
+      0% { transform: scale(0.985); opacity: 0.75; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .green-line {
+      color: var(--green);
+      font-size: clamp(10px, 1.35vw, 15px);
+      min-height: 1.4em;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 0 5px rgba(131,255,159,0.16);
+    }
+
+    .worry {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    input {
+      min-width: 0;
+      width: 100%;
+      border: 0;
+      outline: 0;
+      color: var(--chalk);
+      border-bottom: 2px solid rgba(255,255,255,0.43);
+      background: rgba(0,0,0,0.09);
+      border-radius: 8px 8px 0 0;
+      padding: 10px 10px 8px;
+      font-size: clamp(12px, 1.45vw, 17px);
+      font-weight: 800;
+    }
+
+    input::placeholder {
+      color: rgba(248,248,232,0.4);
+    }
+
+    button {
+      appearance: none;
+      border: 2px solid rgba(255,255,255,0.36);
+      color: var(--chalk);
+      background: rgba(255,255,255,0.055);
+      border-radius: 999px;
+      padding: 9px 13px;
+      font-size: clamp(11px, 1.3vw, 15px);
+      font-weight: 950;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: inset 0 0 10px rgba(255,255,255,0.035);
+    }
+
+    button:active {
+      transform: scale(0.96);
+      background: rgba(255,255,255,0.13);
+    }
+
+    .send {
+      border-color: rgba(131,255,159,0.52);
+      color: var(--green);
+    }
+
+    .worry-response {
+      margin-top: 8px;
+      min-height: clamp(46px, 9dvh, 78px);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 13px;
+      padding: 9px 11px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      align-items: center;
+      color: var(--chalk);
+      font-size: clamp(12px, 1.5vw, 18px);
+      line-height: 1.28;
+      font-weight: 900;
+      white-space: pre-line;
+      overflow: hidden;
+    }
+
+    .emoji {
+      font-size: clamp(22px, 3vw, 37px);
+      animation: floatEmoji 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatEmoji {
+      from { transform: translateY(2px) rotate(-5deg) scale(0.96); }
+      to { transform: translateY(-3px) rotate(5deg) scale(1.05); }
+    }
+
+    .footer {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding-top: clamp(4px, 0.8vw, 8px);
+      border-top: 2px dashed rgba(255,255,255,0.18);
+      min-height: 0;
+      color: var(--chalk-dim);
+      font-size: clamp(9px, 1.15vw, 13px);
+    }
+
+    .tiny-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tiny {
+      opacity: 0.55;
+      padding: 6px 9px;
+      font-size: clamp(9px, 1.05vw, 12px);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(0,0,0,0.62);
+      padding: 18px;
+      z-index: 20;
+    }
+
+    .modal {
+      width: min(460px, 96vw);
+      border: 2px solid rgba(255,255,255,0.38);
+      border-radius: 18px;
+      background: #12332c;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 70px rgba(0,0,0,0.55);
+    }
+
+    .modal h2 {
+      margin: 0 0 10px;
+      font-size: 24px;
+    }
+
+    .modal p {
+      margin: 0 0 16px;
+      color: var(--chalk-dim);
+      line-height: 1.45;
+    }
+
+    .modal .row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rotate-hint {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      place-items: center;
+      text-align: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 30%, rgba(255,255,255,0.06), transparent 36%),
+        #0b211d;
+      color: var(--chalk);
+    }
+
+    .rotate-hint .inner {
+      border: 2px dashed rgba(255,255,255,0.32);
+      border-radius: 18px;
+      padding: 24px;
+      max-width: 420px;
+    }
+
+    .rotate-hint .big {
+      font-size: 46px;
+      margin-bottom: 10px;
+    }
+
+    .complete {
+      color: var(--green);
+    }
+
+    @media (orientation: portrait) and (max-width: 820px) {
+      .rotate-hint {
+        display: grid;
+      }
+    }
+
+    @media (max-height: 420px) and (orientation: landscape) {
+      .board {
+        height: 99dvh;
+        padding: 7px;
+        gap: 5px;
+        border-width: 4px;
+      }
+
+      h1 {
+        font-size: clamp(16px, 2.55vw, 26px);
+      }
+
+      .sub {
+        display: none;
+      }
+
+      .top {
+        padding-bottom: 4px;
+      }
+
+      .timer {
+        font-size: clamp(44px, 10vw, 92px);
+      }
+
+      .panel {
+        padding: 7px;
+      }
+
+      .main-message {
+        font-size: clamp(15px, 2.55vw, 26px);
+        padding: 7px;
+      }
+
+      .worry-response {
+        min-height: 42px;
+        padding: 6px 8px;
+      }
+
+      input {
+        padding: 7px 8px 5px;
+      }
+
+      button {
+        padding: 7px 10px;
+      }
+
+      .footer {
+        font-size: 9px;
+      }
+    }
+
+    @media (max-width: 720px) and (orientation: landscape) {
+      .main {
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+      }
+
+      .timer {
+        font-size: clamp(42px, 10vw, 82px);
+      }
+
+      .quest {
+        font-size: clamp(13px, 2vw, 18px);
+      }
+
+      .main-message {
+        font-size: clamp(14px, 2.55vw, 21px);
+      }
+
+      .pill {
+        padding: 6px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="noise"></div>
+
+  <div class="rotate-hint">
+    <div class="inner">
+      <div class="big">↻</div>
+      <h2>가로모드로 돌리세요</h2>
+      <p>이 앱은 시험 직전 책상 위 타이머처럼 쓰라고 가로모드에 맞췄습니다.</p>
+      <p style="color: var(--green); font-weight: 900;">타이머는 이미 흐르고 있습니다.</p>
+    </div>
+  </div>
+
+  <main class="app">
+    <section class="board" aria-label="실패해도 인생 안망함 타이머">
+      <header class="top">
+        <div>
+          <h1>실패해도 인생 안망함</h1>
+          <div class="sub">물리 · 5시간 · 목표 80점 · 로그인 없음 · 설정 없음 · 그냥 시작</div>
+        </div>
+        <div class="pill">정지 없음</div>
+      </header>
+
+      <section class="main">
+        <div class="left">
+          <div class="timer-card">
+            <div class="timer-label">남은 시간</div>
+            <div class="timer" id="timer">05:00:00</div>
+            <div class="progress-wrap" aria-label="진행률">
+              <div class="progress" id="progress"></div>
+            </div>
+            <div class="under-timer">
+              <span class="never-stop">타이머는 멈추지 않습니다.</span>
+              <span id="elapsedText">0분 경과</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">퀘스트</div>
+            <div class="quest">
+              <div class="box" id="questBox" role="button" aria-label="퀘스트 완료 체크"></div>
+              <div>
+                1시간 30분<br />
+                잡생각없이 집중해보기
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="right">
+          <div class="main-message" id="mainMessage">
+            지금 딱 1시간 30분만 집중하면,
+            나머지 3시간 30분은 껌값입니다.
+          </div>
+
+          <div class="green-line" id="greenLine">
+            점수는 예측하지마세요. 당신이 뇌로 생각하는 그 점수는 곧 당신의 불안입니다. 바로 실행하세요.
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">고민 털어내기</div>
+            <div class="worry">
+              <input id="worryInput" maxlength="70" autocomplete="off" placeholder="고민을 짧게 입력" />
+              <button class="send" id="worryBtn">털기</button>
+            </div>
+            <div class="worry-response" id="worryResponse">
+              <div class="emoji" id="emoji">🌱</div>
+              <div id="reply">불안은 여기 두고, 눈은 아래 책으로.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <div id="statusText">시작 시각 기준으로 계산합니다. 새로고침해도 시간은 계속 갑니다.</div>
+        <div class="tiny-actions">
+          <button class="tiny" id="fullBtn">전체화면</button>
+          <button class="tiny" id="resetBtn">처음부터</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <div class="overlay" id="resetOverlay">
+    <div class="modal">
+      <h2>진짜 처음부터?</h2>
+      <p>이건 정지 버튼이 아닙니다. 새 시험 세션을 다시 시작하는 버튼입니다.</p>
+      <div class="row">
+        <button id="cancelReset">취소</button>
+        <button class="send" id="confirmReset">새 세션 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const TOTAL_MS = 5 * 60 * 60 * 1000;
+      const QUEST_MS = 90 * 60 * 1000;
+      const STORAGE_KEY = "failLifePhysicsTimer.v1";
+      const QUEST_KEY = "failLifePhysicsTimer.questDone.v1";
+
+      const timerEl = document.getElementById("timer");
+      const progressEl = document.getElementById("progress");
+      const elapsedText = document.getElementById("elapsedText");
+      const mainMessage = document.getElementById("mainMessage");
+      const greenLine = document.getElementById("greenLine");
+      const questBox = document.getElementById("questBox");
+      const worryInput = document.getElementById("worryInput");
+      const worryBtn = document.getElementById("worryBtn");
+      const emojiEl = document.getElementById("emoji");
+      const replyEl = document.getElementById("reply");
+      const statusText = document.getElementById("statusText");
+      const fullBtn = document.getElementById("fullBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const resetOverlay = document.getElementById("resetOverlay");
+      const cancelReset = document.getElementById("cancelReset");
+      const confirmReset = document.getElementById("confirmReset");
+
+      let state = loadState();
+      let lastHourMark = null;
+      let worryCount = Number(state.worryCount || 0);
+      let lastInteraction = Date.now();
+
+      function loadState() {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && Number.isFinite(parsed.startedAt)) return parsed;
+          } catch (_) {}
+        }
+
+        const fresh = {
+          startedAt: Date.now(),
+          worryCount: 0,
+          createdAt: new Date().toISOString()
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+        return fresh;
+      }
+
+      function saveState() {
+        state.worryCount = worryCount;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function restartSession() {
+        state = {
+          startedAt: Date.now(),
+          worryCount: 0,
+          createdAt: new Date().toISOString()
+        };
+        worryCount = 0;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.removeItem(QUEST_KEY);
+        questBox.classList.remove("done");
+        resetOverlay.style.display = "none";
+        setReply("🌱", "새 세션 시작.\n점수 생각 말고 바로 책.");
+        tick(true);
+      }
+
+      function format(ms) {
+        const safe = Math.max(0, ms);
+        const totalSeconds = Math.floor(safe / 1000);
+        const h = String(Math.floor(totalSeconds / 3600)).padStart(2, "0");
+        const m = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
+        const s = String(totalSeconds % 60).padStart(2, "0");
+        return `${h}:${m}:${s}`;
+      }
+
+      function getTimeMessage(remainingMs) {
+        const hoursLeft = remainingMs / (60 * 60 * 1000);
+
+        if (remainingMs <= 0) {
+          return "끝.\n지금은 채점이 아니라\n책 덮고 숨 고르는 시간입니다.";
+        }
+
+        if (hoursLeft <= 1) {
+          return "이제 계획은 끝났습니다.\n남은 건 손을 움직이는 것뿐입니다.";
+        }
+
+        if (hoursLeft <= 2) {
+          return "지금부터 딱 하고 점수나오는 당신을 상상해보세요.\n간지아닙니까?";
+        }
+
+        if (hoursLeft <= 3) {
+          return "지금이기회입니다!\n역전의 마지막 단위가 3시간입니다.\n어렵지만, 간절하다면 당신은 기적을 일어낼수도있습니다.";
+        }
+
+        if (hoursLeft <= 4) {
+          return "정 힘들다면,\n10분만 집중하는걸 3번 반복하는걸로 1시간을 퉁치고,\n그리고나서 고민하세요.";
+        }
+
+        return "지금 딱 1시간 30분만 집중하면,\n나머지 3시간 30분은 껌값입니다.";
+      }
+
+      function getGreenLine(elapsedMs, remainingMs) {
+        const idleSeconds = (Date.now() - lastInteraction) / 1000;
+
+        if (remainingMs <= 0) {
+          return "완료. 오늘의 5시간은 끝났습니다.";
+        }
+
+        if (elapsedMs >= QUEST_MS && localStorage.getItem(QUEST_KEY) !== "1") {
+          return "퀘스트 시간 달성. 체크하고 다음 페이지로 가세요.";
+        }
+
+        if (worryCount >= 4) {
+          return "고민 많이 털었습니다. 이제 입력창보다 책을 봅시다.";
+        }
+
+        if (idleSeconds > 900) {
+          return "멍때린 게 아니라면 좋습니다. 아니라면 딱 10분만 복귀.";
+        }
+
+        return "점수는 예측하지마세요. 당신이 뇌로 생각하는 그 점수는 곧 당신의 불안입니다. 바로 실행하세요.";
+      }
+
+      function tick(forceBump = false) {
+        const now = Date.now();
+        const elapsed = Math.max(0, now - state.startedAt);
+        const remaining = Math.max(0, TOTAL_MS - elapsed);
+        const progress = Math.min(100, (elapsed / TOTAL_MS) * 100);
+
+        timerEl.textContent = format(remaining);
+        progressEl.style.width = `${progress}%`;
+
+        const elapsedMin = Math.floor(elapsed / 60000);
+        elapsedText.textContent = `${elapsedMin}분 경과`;
+
+        if (elapsed >= QUEST_MS && localStorage.getItem(QUEST_KEY) !== "1") {
+          questBox.classList.add("done");
+          localStorage.setItem(QUEST_KEY, "1");
+        }
+
+        const msg = getTimeMessage(remaining);
+        const hourMark = Math.ceil(remaining / (60 * 60 * 1000));
+
+        if (mainMessage.textContent.trim() !== msg.trim()) {
+          mainMessage.textContent = msg;
+          mainMessage.classList.remove("bump");
+          void mainMessage.offsetWidth;
+          mainMessage.classList.add("bump");
+        } else if (forceBump) {
+          mainMessage.classList.remove("bump");
+          void mainMessage.offsetWidth;
+          mainMessage.classList.add("bump");
+        }
+
+        if (lastHourMark !== hourMark) {
+          lastHourMark = hourMark;
+          mainMessage.classList.remove("bump");
+          void mainMessage.offsetWidth;
+          mainMessage.classList.add("bump");
+        }
+
+        greenLine.textContent = getGreenLine(elapsed, remaining);
+
+        if (remaining <= 0) {
+          timerEl.classList.add("complete");
+          statusText.textContent = "5시간 종료. 타이머는 끝났고, 세션은 저장되어 있습니다.";
+        } else {
+          timerEl.classList.remove("complete");
+          statusText.textContent = "시작 시각 기준으로 계산합니다. 새로고침해도 시간은 계속 갑니다.";
+        }
+      }
+
+      const worryReplies = [
+        ["✨", "알빠노!\n그건당신의 불안이지 진짜 당신이아닙니다.\n앞이아닌 아래의 책을 주시하세요."],
+        ["🍃", "그 생각은 지금 풀 문제가 아닙니다.\n책 아래쪽 첫 줄부터 보세요."],
+        ["📚", "점수 계산 금지.\n지금 할 일은 다음 개념 하나입니다."],
+        ["🧽", "칠판 지우듯이 지움.\n이제 10분만 다시 갑니다."],
+        ["🌱", "괜찮음.\n일단 펜 들고 한 문제만 건드리세요."],
+        ["⚡", "불안이 말 많아졌습니다.\n당신은 대답하지 말고 실행하세요."],
+        ["🫡", "접수 완료.\n고민은 여기에 두고 몸은 공부로 이동."]
+      ];
+
+      function setReply(emoji, text) {
+        emojiEl.textContent = emoji;
+        replyEl.textContent = text;
+        const box = document.getElementById("worryResponse");
+        box.style.animation = "none";
+        void box.offsetWidth;
+        box.style.animation = "bump 0.24s ease-out";
+      }
+
+      function clearWorry() {
+        const text = worryInput.value.trim();
+        lastInteraction = Date.now();
+
+        if (!text) {
+          setReply("👀", "고민 없으면 바로 책.\n이건 좋은 신호입니다.");
+          return;
+        }
+
+        worryCount += 1;
+        saveState();
+
+        let picked;
+        const lower = text.toLowerCase();
+
+        if (lower.includes("점수") || lower.includes("80") || lower.includes("망") || lower.includes("못")) {
+          picked = ["📚", "점수는 예측하지마세요.\n그건 불안이고, 지금은 실행입니다."];
+        } else if (lower.includes("집중") || lower.includes("폰") || lower.includes("유튜브")) {
+          picked = ["⚡", "폰 생각은 10분 뒤로 미룸.\n지금은 눈앞의 물리만."];
+        } else if (worryCount >= 4) {
+          picked = ["🛑", "고민 입력 4회 돌파.\n이제 입력창 닫고 10분만 책."];
+        } else {
+          picked = worryReplies[Math.floor(Math.random() * worryReplies.length)];
+        }
+
+        setReply(picked[0], picked[1]);
+        worryInput.value = "";
+        tick(true);
+      }
+
+      questBox.addEventListener("click", () => {
+        lastInteraction = Date.now();
+        questBox.classList.toggle("done");
+        localStorage.setItem(QUEST_KEY, questBox.classList.contains("done") ? "1" : "0");
+      });
+
+      worryBtn.addEventListener("click", clearWorry);
+
+      worryInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") clearWorry();
+      });
+
+      document.addEventListener("pointerdown", () => {
+        lastInteraction = Date.now();
+      }, { passive: true });
+
+      fullBtn.addEventListener("click", async () => {
+        lastInteraction = Date.now();
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+            if (screen.orientation && screen.orientation.lock) {
+              try { await screen.orientation.lock("landscape"); } catch (_) {}
+            }
+          } else {
+            await document.exitFullscreen();
+          }
+        } catch (_) {
+          setReply("↻", "전체화면이 막히면\n그냥 가로모드로 두고 시작하세요.");
+        }
+      });
+
+      resetBtn.addEventListener("click", () => {
+        lastInteraction = Date.now();
+        resetOverlay.style.display = "grid";
+      });
+
+      cancelReset.addEventListener("click", () => {
+        resetOverlay.style.display = "none";
+      });
+
+      confirmReset.addEventListener("click", restartSession);
+
+      resetOverlay.addEventListener("click", (event) => {
+        if (event.target === resetOverlay) resetOverlay.style.display = "none";
+      });
+
+      if (localStorage.getItem(QUEST_KEY) === "1") {
+        questBox.classList.add("done");
+      }
+
+      tick(true);
+      setInterval(tick, 250);
+    })();
+  </script>
+</body>
+</html>
